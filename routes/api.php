@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\TransactionController;
+use App\Http\Controllers\Api\UserController;
 use App\Services\InventoryService;
 use Illuminate\Support\Facades\Route;
 
@@ -18,10 +19,13 @@ Route::get('/', function (InventoryService $inventory) {
             'POST /api/auth/login',
             'POST /api/auth/demo-login',
             'GET /api/products',
+            'POST /api/products',
+            'PUT /api/products/{identifier}',
             'GET /api/orders',
             'POST /api/orders',
             'GET /api/transactions',
             'GET /api/customers',
+            'GET /api/users (admin)',
         ],
     ]);
 });
@@ -57,7 +61,9 @@ Route::middleware('auth.token')->group(function (): void {
     });
 
     Route::get('/products', [ProductController::class, 'index']);
+    Route::post('/products', [ProductController::class, 'store']);
     Route::get('/products/{identifier}', [ProductController::class, 'show']);
+    Route::put('/products/{identifier}', [ProductController::class, 'update']);
     Route::patch('/products/{identifier}/stock', [ProductController::class, 'adjustStock']);
 
     Route::get('/orders', [OrderController::class, 'index']);
@@ -70,4 +76,9 @@ Route::middleware('auth.token')->group(function (): void {
 
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::get('/customers', [CustomerController::class, 'index']);
+
+    Route::get('/users', [UserController::class, 'index']);
+    Route::post('/users', [UserController::class, 'store']);
+    Route::put('/users/{id}', [UserController::class, 'update']);
+    Route::delete('/users/{id}', [UserController::class, 'destroy']);
 });

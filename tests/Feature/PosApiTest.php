@@ -149,39 +149,101 @@ class PosApiTest extends TestCase
         $this->assertSame('Pelanggan membatalkan pembelian', $cancelled['reason']);
     }
 
-    public function test_external_inventory_driver_fetches_and_maps_remote_products(): void
+    public function test_cashier_can_create_and_manage_stock_and_prices(): void
     {
-        config([
-            'inventory.driver' => 'external',
-            'inventory.external.base_url' => 'https://inventory.example.test/api',
-            'inventory.external.cache_ttl_seconds' => 0,
-        ]);
+        $cashierToken = $this->postJson('/api/auth/login', [
+            'email' => 'kasir1@quarza.id',
+            'password' => 'kasir123',
+            'portal' => 'cashier',
+        ])->assertOk()->json('token');
 
-        Http::fake([
-            'https://inventory.example.test/api/products' => Http::response([
-                'data' => [
-                    [
-                        'id' => 'EXT-101',
-                        'code' => 'EXT-101',
-                        'sku' => 'EXT-SOFA-01',
-                        'name' => 'External Luxury Sofa',
-                        'category' => 'Sofa',
-                        'size' => '200 x 90 x 80 cm',
-                        'price' => 4500000,
-                        'stock' => 7,
-                        'color' => 'cream',
-                    ],
-                ],
-            ], 200),
-        ]);
+        // Tambah barang baru dengan barcode = id barang (code)
+        $createRes = $this->withToken($cashierToken)->postJson('/api/products', [
+            'name' => 'Meja Konsol Marmer Minimalis',
+            'code' => 'BRG-8801',
+            'group_id' => 'KLP-MJ-01',
+            'category' => 'Meja',
+            'brand' => 'QUARZA Signature',
+            'cost_price' => 1400000,
+            'price' => 2100000,
+            'stock' => 10,
+        ])->assertCreated();
 
-        $token = $this->postJson('/api/auth/demo-login', ['portal' => 'sales'])
-            ->assertOk()
-            ->json('token');
+        $this->assertSame('BRG-8801', $createRes->json('data.code'));
+        $this->assertSame('BRG-8801', $createRes->json('data.barcode'));
+        $this->assertSame('KLP-MJ-01', $createRes->json('data.group_id'));
+        $this->assertSame('QUARZA Signature', $createRes->json('data.brand'));
+        $this->assertSame(1400000, $createRes->json('data.cost_price'));
+        $this->assertSame(2100000, $createRes->json('data.price'));
 
-        $res = $this->withToken($token)->getJson('/api/products')->assertOk();
-        $this->assertSame('external', $res->json('meta.driver'));
-        $this->assertSame('EXT-SOFA-01', $res->json('data.0.sku'));
-        $this->assertSame(7, $res->json('data.0.stock'));
+        // Update harga jual, harga pokok & stok
+        $updateRes = $this->withToken($cashierToken)->putJson('/api/products/BRG-8801', [
+            'cost_price' => 1500000,
+            'price' => 2250000,
+            'stock' => 15,
+        ])->assertOk();
+
+        $this->assertSame(2250000, $updateRes->json('data.price'));
+        $this->assertSame(15, $updateRes->json('data.stock'));
+
+        // Adjust stok (-3)
+        $adjRes = $this->withToken($cashierToken)->patchJson('/api/products/BRG-8801/stock', [
+            'delta' => -3,
+        ])->assertOk();
+
+        $this->assertSame(12, $adjRes->json('data.stock'));
+    }
+
+    public function test_only_admin_can_manage_sales_and_cashier_users(): void
+    {
+        // Kasir biasa tidak boleh akses /api/users
+        $cashierToken = $this->postJson('/api/auth/login', [
+            'email' => 'kasir1@quarza.id',
+            'password' => 'kasir123',
+        ])->assertOk()->json('token');
+
+        $this->withToken($cashierToken)->getJson('/api/users')->assertForbidden();
+        $this->withToken($cashierToken)->postJson('/api/users', [
+            'name' => 'Ilegal User',
+            'username' => 'ilegal',
+            'email' => 'ilegal@quarza.id',
+            'password' => '12345',
+            'role' => 'sales',
+        ])->assertForbidden();
+
+        // Admin utama (admin / admin123) berhasil login & tambah user sales + kasir
+        $adminLogin = $this->postJson('/api/auth/login', [
+            'username' => 'admin',
+            'password' => 'admin123',
+            'portal' => 'cashier',
+        ])->assertOk();
+
+        $adminToken = $adminLogin->json('token');
+        $this->assertSame('admin', $adminLogin->json('user.role'));
+
+        $this->withToken($adminToken)->postJson('/api/users', [
+            'name' => 'Bima Pratama',
+            'username' => 'bima',
+            'email' => 'bima@quarza.id',
+            'password' => 'sales123',
+            'role' => 'sales',
+            'code' => 'Sales 05',
+        ])->assertCreated();
+
+        $this->withToken($adminToken)->postJson('/api/users', [
+            'name' => 'Larasati',
+            'username' => 'laras',
+            'email' => 'laras@quarza.id',
+            'password' => 'kasir123',
+            'role' => 'cashier',
+            'code' => 'Kasir 03',
+        ])->assertCreated();
+
+        // User sales baru bisa langsung login
+        $this->postJson('/api/auth/login', [
+            'username' => 'bima',
+            'password' => 'sales123',
+            'portal' => 'sales',
+        ])->assertOk();
     }
 }

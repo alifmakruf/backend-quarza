@@ -22,6 +22,17 @@ class PosSeeder extends Seeder
     private function seedUsers(): void
     {
         $users = [
+            // Akun Admin Utama (Kelola User Sales & Kasir + POS)
+            [
+                'name' => 'Administrator',
+                'username' => 'admin',
+                'email' => 'admin',
+                'password' => 'admin123',
+                'role' => 'admin',
+                'code' => 'Admin',
+                'outlet_name' => 'Flagship Showroom - Senopati',
+                'outlet_code' => 'QZ-JKT-01',
+            ],
             // Akun Sales Portal
             [
                 'name' => 'Firman Alif',
