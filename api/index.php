@@ -1,5 +1,9 @@
 <?php
 
+// Cegah Symfony/Laravel memangkas prefix "/api" karena SCRIPT_NAME=/api/index.php di Vercel
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['PHP_SELF'] = '/index.php';
+
 // Entrypoint serverless Vercel untuk Laravel 13 (PHP 8.4)
 $tmpStorage = '/tmp/storage';
 foreach ([

@@ -15,7 +15,7 @@ $extraOrigins = array_values(array_filter(array_map(
 )));
 
 return [
-    'paths' => ['api/*', 'sanctum/csrf-cookie'],
+    'paths' => ['*'],
 
     'allowed_methods' => ['*'],
 
